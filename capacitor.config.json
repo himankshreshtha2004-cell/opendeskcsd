@@ -1,0 +1,6 @@
+{
+  "appId": "com.csdirekt.opsdesk",
+  "appName": "OpsDesk by CSD",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

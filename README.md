@@ -18,6 +18,22 @@ There is no build step and nothing to install.
 
 First run shows **First-time setup**: create the Admin account (name, login ID, password, WhatsApp, email). Admin then adds museums, equipment (one by one or pasted from Excel) and login IDs. New users get a temporary password and must set their own at first sign-in. Passwords are stored as SHA-256 hashes.
 
+## Android app (APK)
+
+The repo is also an Android project (Capacitor 7). The APK is built by GitHub for free – nothing to install on your computer:
+
+1. Push this repo to GitHub (branch `main`).
+2. Open the repo on GitHub → **Actions** → "Build Android APK". It runs on every push (or press **Run workflow**). It takes about 5–8 minutes.
+3. Open the finished run → **Artifacts** → download **OpsDesk-APK** (a zip with `OpsDesk-by-CSD.apk`).
+4. Send the APK to staff on WhatsApp / Drive. On the phone: open it → allow "Install unknown apps" for WhatsApp/Files once → Install.
+
+Notes:
+- The app opens straight to OpsDesk, works without the browser, asks for camera permission for photos, and keeps working on weak network (QR libraries are bundled in `js/vendor/`).
+- This is a **debug-signed** APK for internal use. For the Play Store or a "release" APK, create a signing key once and add it to GitHub Secrets (ask before doing this; the key must be kept safe for all future updates).
+- After you change the web app, just push again – a new APK is built automatically.
+- To build on your own PC instead: install Android Studio + Node 20, then `npm install` and `npm run apk` (APK in `android/app/build/outputs/apk/debug/`).
+- App id: `com.csdirekt.opsdesk`. Icon and splash are in `android/app/src/main/res/`.
+
 ## Roles
 
 | Role | Can do |
@@ -25,6 +41,16 @@ First run shows **First-time setup**: create the Admin account (name, login ID, 
 | Admin | Everything. The only role that can add, edit or delete museums, zones/galleries, equipment, documents, users and stock. Sees all sites, running hours, login hours, escalations and spare requests |
 | Technical Team | Gets problems on app + WhatsApp + email, fixes them with photo proof, puts a problem on hold with a reason and new fix time, requests spares, does maintenance tasks, issues spares from store |
 | Maintenance Staff | Daily equipment check at site (zone photo + OK / Problem for every equipment), reports problems with photo, gets alerted when a problem is not fixed in time and can call / WhatsApp the technician, uploads PO / datasheets (cannot edit or delete) |
+
+## Who can sign in
+
+- No self sign-up. Only Admin creates login IDs (Users & login hours → Create login ID) and puts each person in one department: Admin, Technical or Maintenance.
+- At sign-in the person must choose their **department**; a login ID only works in its own department.
+- Admin can set a **maximum number of active logins**; new IDs are blocked once the limit is reached.
+- Admin can **switch off** any login: the person is signed out at once and cannot sign in until allowed again. Their past work stays in the records.
+- **5 wrong passwords** lock the login for 15 minutes and alert Admin; Admin can reset the password to unlock.
+- Temporary passwords must be changed at first sign-in. Passwords are stored as SHA-256 hashes.
+- In the live build the same rules must be enforced on the server: sign-ups disabled in the auth service, role and site checks in the database (Row Level Security), and HTTPS only.
 
 ## How a problem flows
 
@@ -53,6 +79,12 @@ First run shows **First-time setup**: create the Admin account (name, login ID, 
 
 ```
 index.html       page shell
+js/vendor/       QR code libraries (bundled, work offline)
+android/         Android project (Capacitor) – built into the APK
+.github/workflows/android-apk.yml   builds the APK on GitHub
+package.json, capacitor.config.json, scripts/copy-www.js   Android build setup
+js/config.js     live-site settings (Google Drive URL + key)
+google-apps-script/Code.gs   Drive + Sheet receiver to paste into Apps Script
 css/styles.css   all styles (light and dark theme)
 js/app.js        the whole app: data store, views, actions, forms
 ```
@@ -116,6 +148,30 @@ The museum must exist; new zones and vendors are added automatically. Dates as D
 - **Now (manual):** Maintenance Staff do the daily check (zone photo + OK / Problem per equipment) and report faults with a photo. Running hours are counted from the time each equipment was added, using the site's opening hours minus the time a problem was open.
 - **Later (automatic, optional):** a small always-on gateway (mini PC / Raspberry Pi) on each site's show network polls equipment that has an IP address every minute and sends on/off/error to the server – projectors over PJLink, UPS over SNMP, show PCs / media players by ping or a small agent, ESP32 exhibits by a Wi-Fi heartbeat. The gateway starts with the site power, so nobody has to switch anything on in the app. Equipment without a network port (buttons, lights, simple exhibits) stays manual.
 
-## File storage
+## Google Drive – photos, documents and records
 
-Photos are compressed in the browser (max 1600 px) before upload. For production use an object-storage bucket in India (e.g. Google Cloud Storage `asia-south1` Mumbai, or Supabase Storage), owned by the company account. Google Drive / Google One is not meant for app uploads.
+All photos, short videos and documents (PO, datasheets, manuals, warranty) go to the company Google Drive, and every record is added to a Google Sheet:
+
+```
+OpsDesk by CSD/
+  <Museum>/
+    Daily checks/<date>/        zone photos, equipment photos, observations
+    Problems/Problem 12 - <title>/   reported photos, fix proof
+    Maintenance tasks/<task>/   completion proof
+    Equipment documents/<P-01 Epson …>/   PO, datasheet, manual, warranty
+  OpsDesk records (Google Sheet) – tabs: Problems, Daily checks, Spare requests, Maintenance tasks, Equipment
+```
+
+**Setup (10 minutes, once):**
+1. Sign in to the **company** Google account that has the storage (Google Workspace or Google One).
+2. Open script.google.com → New project → paste `google-apps-script/Code.gs` → change `KEY` to a long secret → Save.
+3. Deploy → New deployment → type **Web app** → Execute as **Me** → Who has access **Anyone** → Deploy → allow access → copy the **Web app URL**.
+4. Put the URL and key in `js/config.js` (for everyone), or in the app: Museums & settings → Google Drive → Save → **Test**.
+
+Notes:
+- The script can only add files and add rows. It cannot read, list or delete anything.
+- If Drive is not connected or the network is down, uploads wait in the app and are sent automatically (every 2 minutes) once connected.
+- Photos are compressed before upload (max 1600 px), videos must be under 30 s, PDFs up to 25 MB. Storage used counts against the Google account's quota.
+- Apps Script has daily usage limits; for 7–8 sites and compressed photos this is normally enough. If the team grows a lot, move files to Google Cloud Storage or Supabase Storage.
+- Drive stores files and the record sheet. Shared live data between phones (users, problems, checks) still needs the database (see below).
+
