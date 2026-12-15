@@ -2,5 +2,8 @@
   "appId": "com.csdirekt.opsdesk",
   "appName": "OpsDesk by CSD",
   "webDir": "www",
-  "android": { "allowMixedContent": false }
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "CapacitorUpdater": { "autoUpdate": false, "statsUrl": "", "appReadyTimeout": 15000 }
+  }
 }

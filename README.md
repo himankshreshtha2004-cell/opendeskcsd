@@ -18,21 +18,27 @@ There is no build step and nothing to install.
 
 First run shows **First-time setup**: create the Admin account (name, login ID, password, WhatsApp, email). Admin then adds museums, equipment (one by one or pasted from Excel) and login IDs. New users get a temporary password and must set their own at first sign-in. Passwords are stored as SHA-256 hashes.
 
-## Android app (APK)
+## Android app (APK) and in-app updates
 
-The repo is also an Android project (Capacitor 7). The APK is built by GitHub for free – nothing to install on your computer:
+The repo is also an Android project (Capacitor 7). GitHub builds the APK for free.
 
-1. Push this repo to GitHub (branch `main`).
-2. Open the repo on GitHub → **Actions** → "Build Android APK". It runs on every push (or press **Run workflow**). It takes about 5–8 minutes.
-3. Open the finished run → **Artifacts** → download **OpsDesk-APK** (a zip with `OpsDesk-by-CSD.apk`).
-4. Send the APK to staff on WhatsApp / Drive. On the phone: open it → allow "Install unknown apps" for WhatsApp/Files once → Install.
+**One-time setup**
+1. Put the repo on Netlify (Add new site → Import from GitHub). `netlify.toml` already tells Netlify what to do: it runs `node scripts/build-web.js` and publishes `www/`. Note the site link, e.g. `https://opsdesk-csd.netlify.app`.
+2. Put that link in `js/config.js` → `updateUrl`, commit.
+3. GitHub → Actions → "Build Android APK" → **Run workflow**. When it shows a green ✓, open the run → scroll down → **Artifacts → OpsDesk-APK** → download.
+4. Install `OpsDesk-by-CSD.apk` on the phones (allow "Install unknown apps" once).
 
-Notes:
-- The app opens straight to OpsDesk, works without the browser, asks for camera permission for photos, and keeps working on weak network (QR libraries are bundled in `js/vendor/`).
-- This is a **debug-signed** APK for internal use. For the Play Store or a "release" APK, create a signing key once and add it to GitHub Secrets (ask before doing this; the key must be kept safe for all future updates).
-- After you change the web app, just push again – a new APK is built automatically.
-- To build on your own PC instead: install Android Studio + Node 20, then `npm install` and `npm run apk` (APK in `android/app/build/outputs/apk/debug/`).
-- App id: `com.csdirekt.opsdesk`. Icon and splash are in `android/app/src/main/res/`.
+**After that, every change is one push**
+- Change `index.html`, `css/` or `js/` and push to GitHub. Netlify rebuilds the site with a new version number.
+- Every installed app checks the site when it opens (and every 30 minutes). If there is a newer version it shows **"New update available – Update now"**. Tapping it downloads the new files and restarts the app. Data on the phone stays.
+- Staff can also tap **Check for update** in the side menu (or on the login screen). The menu shows the app version (build date).
+- You do NOT need a new APK for normal changes. Build a new APK only if the `android/` folder, `package.json` or `capacitor.config.json` change.
+
+**Good to know**
+- APKs are signed with a fixed key (`android/app/opsdesk-debug.keystore`), so a newer APK installs over the old one without losing data. An APK built before this key was added must be uninstalled once.
+- Updates use the open-source Capgo updater plugin in self-hosted mode: files come only from your own site (`version.json` + `update.zip`), nothing is sent to Capgo.
+- This is a debug-signed APK for internal use. For the Play Store a separate release key is needed.
+- To build on your own PC: install Android Studio + Node 20, then `npm install` and `npm run apk`.
 
 ## Roles
 
@@ -82,7 +88,10 @@ index.html       page shell
 js/vendor/       QR code libraries (bundled, work offline)
 android/         Android project (Capacitor) – built into the APK
 .github/workflows/android-apk.yml   builds the APK on GitHub
-package.json, capacitor.config.json, scripts/copy-www.js   Android build setup
+package.json, capacitor.config.json   Android build setup
+scripts/build-web.js   builds www/ + version.json + update.zip (used by Netlify and the APK)
+netlify.toml     Netlify build settings
+js/version.js    app version (written by the build)
 js/config.js     live-site settings (Google Drive URL + key)
 google-apps-script/Code.gs   Drive + Sheet receiver to paste into Apps Script
 css/styles.css   all styles (light and dark theme)
